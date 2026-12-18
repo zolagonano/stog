@@ -7,7 +7,7 @@ pub fn read_file(path: &str) -> Result<String, Box<dyn std::error::Error>> {
     let path = Path::new(path);
     if path.exists() {
         if path.is_file() {
-            Ok(read_to_string(path)?.parse()?)
+            Ok(read_to_string(path)?)
         } else {
             Err(format!("{} is not a file", path.display()).into())
         }
@@ -22,7 +22,10 @@ pub fn list_dir(path: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
         if path.is_dir() {
             let mut file_list: Vec<String> = Vec::new();
             for file in read_dir(path)? {
-                file_list.push(file?.file_name().into_string().unwrap());
+                let entry = file?;
+                file_list.push(entry.file_name().into_string().map_err(|_| {
+                    format!("Invalid UTF-8 in file name: {}", entry.path().display())
+                })?);
             }
 
             Ok(file_list)

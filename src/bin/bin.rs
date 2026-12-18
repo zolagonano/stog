@@ -98,22 +98,19 @@ fn initialize(blog_name: &str) -> Result<(), Box<dyn std::error::Error>> {
 fn get_post(
     config: &config::Config,
     post_path: &str,
-    build_dir: &(String, String, bool),
+    output_path: &str,
 ) -> Result<templator::Post, Box<dyn std::error::Error>> {
     let post_file = common::read_file(post_path)?;
 
-    let post_parser = PostParser::new(&post_file);
-
-    let header = post_parser.parse_header();
-    let body = post_parser.parse_md();
-
-    let file_name = post_path.replace(&build_dir.0, "").replace(".md", ".html");
+    let (header, body) = PostParser::new(&post_file)
+        .try_parse()
+        .map_err(|err| format!("{}: {}", post_path, err))?;
 
     Ok(templator::Post::new(
         config.clone(),
         body,
         header,
-        format!("{}{}", build_dir.1, file_name),
+        output_path.to_owned(),
     ))
 }
 
@@ -136,20 +133,20 @@ fn build(config_path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let mut index_posts: Vec<templator::Post> = Vec::new();
     for build_dir in &config.build_dirs {
         common::make_dirs(&[&format!("{}/{}", &config.output_dir, &build_dir.1)])?;
-        let posts: Vec<String> = common::list_dir(&build_dir.0)?
-            .iter()
-            .map(|item| format!("{}/{}", &build_dir.0, item))
-            .collect();
-
-        for post in posts {
-            let template_post = get_post(&config, &post, build_dir)?;
+        let mut posts = common::list_dir(&build_dir.0)?;
+        posts.sort_unstable();
+        for name in posts {
+            let Some(stem) = name.strip_suffix(".md") else {
+                continue;
+            };
+            let post = format!("{}/{}", build_dir.0, name);
+            if !std::fs::metadata(&post)?.is_file() {
+                continue;
+            }
+            let output_path = format!("{}/{}.html", build_dir.1, stem);
+            let template_post = get_post(&config, &post, &output_path)?;
             common::write_file(
-                &format!(
-                    "{}/{}/{}",
-                    &config.output_dir,
-                    &build_dir.1,
-                    post.replace(&build_dir.0, "").replace(".md", ".html")
-                ),
+                &format!("{}/{}", config.output_dir, output_path),
                 &template_post.template_text(&post_template_file)?,
             )?;
             if build_dir.2 {

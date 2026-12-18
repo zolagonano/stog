@@ -635,12 +635,11 @@ dependencies = [
 
 [[package]]
 name = "stog"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "fs_extra",
  "pulldown-cmark",
- "regex",
  "serde",
  "serde_derive",
  "serde_yaml",
