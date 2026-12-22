@@ -1,43 +1,27 @@
-use clap::{App, Arg, SubCommand};
+use clap::{Arg, Command};
 use lib::{common, config, post_parser::PostParser, templator};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let matches = App::new("STOG: Static Blog Generator")
+    let matches = Command::new("STOG: Static Blog Generator")
         .version("0.2.0")
         .author("Zola Gonano <zolagonano@protonmail.com>")
         .about("Generates a static blog from markdown files.")
         .subcommand(
-            SubCommand::with_name("init")
+            Command::new("init")
                 .about("Initialize blog directory")
-                .arg(Arg::with_name("blog_name").required(true)),
+                .arg(Arg::new("blog_name").required(true)),
         )
         .subcommand(
-            SubCommand::with_name("build")
+            Command::new("build")
                 .about("Builds the blog files")
-                .arg(Arg::with_name("config_file").required(false)),
+                .arg(Arg::new("config_file").default_value("config.toml")),
         )
         .get_matches();
 
-    if matches.is_present("init") {
-        let blog_name = matches
-            .subcommand_matches("init")
-            .unwrap()
-            .value_of("blog_name")
-            .unwrap();
-
-        initialize(blog_name)?;
-        Ok(())
-    } else if matches.is_present("build") {
-        let config_path = matches
-            .subcommand_matches("build")
-            .unwrap()
-            .value_of("config_file")
-            .unwrap_or("config.toml");
-
-        build(config_path)?;
-        Ok(())
-    } else {
-        Err("Use --help to see usage".into())
+    match matches.subcommand() {
+        Some(("init", args)) => initialize(args.get_one::<String>("blog_name").unwrap()),
+        Some(("build", args)) => build(args.get_one::<String>("config_file").unwrap()),
+        _ => Err("Use --help to see usage".into()),
     }
 }
 
